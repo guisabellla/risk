@@ -1,6 +1,6 @@
 # Homework: Graph Algorithms for the Risk Board Game
 
-[![](https://github.com/guisabellla/risk/workflows/tests/badge.svg)](https://github.com/guisabellla/risk/actions?query=workflow%3Atests)
+[![tests](https://github.com/guisabellla/risk/actions/workflows/tests.yml/badge.svg)](https://github.com/guisabellla/risk/actions/workflows/tests.yml)
 
 You will implement several graph algorithms to develop a tool for the game of Risk.
 
