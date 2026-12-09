@@ -5,6 +5,7 @@ from collections import namedtuple
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 from matplotlib.path import Path
+from heapdict import heapdict
 
 import risk.definitions
 
@@ -111,8 +112,24 @@ class Board(object):
         Returns:
             bool: True if the input path is valid
         '''
+        if not len(set(path)) == len(path):
+            return False
 
-    
+        def go(xs):
+            if len(xs) <= 1:
+                return True
+            #print("xs[0]=", xs[0])
+            neighbors = list(self.neighbors(xs[0]))
+            neighbors = [neighbor.territory_id for neighbor in neighbors]
+            #print("neighbors=", neighbors)
+
+            if xs[1] in neighbors:
+                return self.is_valid_path(xs[1:])
+            else:
+                return False
+        return go(path)
+
+
     def is_valid_attack_path(self, path):
         '''
         The rules of Risk state that when attacking, 
@@ -130,6 +147,15 @@ class Board(object):
         Returns:
             bool: True if the path is an attack path
         '''
+        if not self.is_valid_path(path):
+            return False
+        if len(path) < 2:
+            return False
+        player_id = self.owner(path[0])
+        for territory_id in path[1:]:
+            if self.owner(territory_id) == player_id:
+                return False
+        return True
 
 
     def cost_of_attack_path(self, path):
@@ -143,6 +169,7 @@ class Board(object):
         Returns:
             bool: the number of enemy armies in the path
         '''
+        return sum(self.armies(territory_id) for territory_id in path[1:])
 
 
     def shortest_path(self, source, target):
@@ -161,6 +188,22 @@ class Board(object):
         Returns:
             [int]: a valid path between source and target that has minimum length; this path is guaranteed to exist
         '''
+        paths = {source: [source]}
+        queue = [source]
+        visited = {source}
+
+        while len(queue) > 0:
+            current_territory = queue.pop(0)
+            if current_territory == target:
+                return paths[current_territory]
+            for territory in self.neighbors(current_territory):
+                territory_id = territory.territory_id
+                if territory_id not in visited:
+                    new_path = paths[current_territory].copy()
+                    new_path.append(territory_id)
+                    paths[territory_id] = new_path
+                    queue.append(territory_id)
+                    visited.add(territory_id)
 
 
     def can_fortify(self, source, target):
@@ -176,6 +219,23 @@ class Board(object):
         Returns:
             bool: True if reinforcing the target from the source territory is a valid move
         '''
+        paths = {source: [source]}
+        queue = [source]
+        visited = {source}
+
+        while len(queue) > 0:
+            current_territory = queue.pop(0)
+            if current_territory == target:
+                return True
+            for territory in self.friendly_neighbors(current_territory):
+                territory_id = territory.territory_id
+                if territory_id not in visited:
+                    new_path = paths[current_territory].copy()
+                    new_path.append(territory_id)
+                    paths[territory_id] = new_path
+                    queue.append(territory_id)
+                    visited.add(territory_id)
+        return False
 
 
     def cheapest_attack_path(self, source, target):
@@ -191,6 +251,33 @@ class Board(object):
         Returns:
             [int]: a list of territory_ids representing the valid attack path; if no path exists, then it returns None instead
         '''
+        if source == target:
+            return None
+        paths = {source: [source]}
+        queue = heapdict()
+        queue[source] = 0
+        visited = {source}
+        player_id = self.owner(source)
+
+        while len(queue) > 0:
+            current_territory, current_priority = queue.popitem()
+            if current_territory == target:
+                return paths[current_territory]
+            for territory in self.neighbors(current_territory):
+                territory_id = territory.territory_id
+                if (territory_id not in visited
+                        and self.owner(territory_id) != player_id):
+                    new_path = paths[current_territory].copy()
+                    new_path.append(territory_id)
+                    new_priority = current_priority + self.armies(territory_id)
+                    if territory_id not in queue:
+                        paths[territory_id] = new_path
+                        queue[territory_id] = new_priority
+                    elif new_priority < queue[territory_id]:
+                        paths[territory_id] = new_path
+                        queue[territory_id] = new_priority
+            visited.add(current_territory)
+        return None
 
 
     def can_attack(self, source, target):
@@ -202,6 +289,7 @@ class Board(object):
         Returns:
             bool: True if a valid attack path exists between source and target; else False
         '''
+        return self.cheapest_attack_path(source, target) is not None
 
 
     # ======================= #
